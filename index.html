@@ -1,0 +1,1210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LED Wall Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+html{color-scheme:light}body{margin:0}
+/* Layout: inputs column (wall, panel, power, processor) beside an outputs column (preview, specs, panels, power, Cat6 lines). Stacks on phones. */
+:root{
+  --display:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  --bg:#ECEFF3;--surface:#F7F8FA;--field:#FFFFFF;--ink:#11161D;--muted:#5B6574;--line:#D2D8E0;
+  --accent:#C2410C;--accent-ink:#FFFFFF;--tint:rgba(194,65,12,.10);
+  --ok:#0F766E;--warn:#B45309;--bad:#B91C1C;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0E1217;--surface:#161B22;--field:#0F141A;--ink:#E8ECF1;--muted:#98A3B2;--line:#27303B;
+  --accent:#FF8F4D;--accent-ink:#1A0E05;--tint:rgba(255,143,77,.14);
+  --ok:#3CC2B2;--warn:#F0B04A;--bad:#FF7A7A;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E1217;--surface:#161B22;--field:#0F141A;--ink:#E8ECF1;--muted:#98A3B2;--line:#27303B;
+  --accent:#FF8F4D;--accent-ink:#1A0E05;--tint:rgba(255,143,77,.14);
+  --ok:#3CC2B2;--warn:#F0B04A;--bad:#FF7A7A;color-scheme:dark}
+
+*,*::before,*::after{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:400 14px/1.5 var(--body);padding-inline:16px;padding-block:20px 56px}
+.wrap{max-width:1200px;margin:0 auto;display:grid;gap:18px}
+header{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between;align-items:flex-end}
+header>div{display:grid;gap:4px;min-width:0}
+h1{margin:0;font:700 clamp(28px,6vw,40px)/1 var(--display);letter-spacing:.02em;text-transform:uppercase;text-wrap:balance}
+header p{margin:0;color:var(--muted);max-width:60ch}
+.layout{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:980px){.layout{grid-template-columns:350px minmax(0,1fr);align-items:start}}
+.col{display:grid;gap:16px;min-width:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:16px;display:grid;gap:14px;min-width:0}
+.card h2{margin:0;font:600 13px/1 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.card h3{margin:0;font:600 15px/1.2 var(--display);letter-spacing:.04em;text-transform:uppercase}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.f{display:grid;gap:5px;min-width:0}
+.f>span,.lbl{font:600 12px/1 var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+input,select{width:100%;min-height:42px;padding:8px 10px;background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:4px;font:500 15px var(--mono);min-width:0}
+select{font-family:var(--body);font-weight:500}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.seg{display:flex;border:1px solid var(--line);border-radius:4px;overflow:hidden;background:var(--field)}
+.seg button{flex:1;min-height:40px;padding:8px 6px;border:0;border-right:1px solid var(--line);background:transparent;color:var(--ink);font:600 14px var(--display);letter-spacing:.04em;cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:34px;padding:5px 11px;border:1px solid var(--line);border-radius:99px;background:var(--field);color:var(--ink);font:500 13px var(--mono);cursor:pointer}
+.chips button:hover{border-color:var(--accent)}
+.hint{margin:0;color:var(--muted);font-size:12.5px}
+[hidden]{display:none!important}
+
+.stage{background:var(--field);border:1px solid var(--line);border-radius:4px;padding:0;overflow:hidden}
+.stage canvas{display:block;width:100%}
+.head{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center}
+.head .seg{min-width:min(100%,320px)}
+
+.spec{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0 28px;margin:0}
+.spec>div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px dashed var(--line);min-width:0}
+.spec dt{color:var(--muted)}
+.spec dd{margin:0;font:500 14px var(--mono);text-align:right;overflow-wrap:anywhere}
+.big{font:600 clamp(30px,7vw,46px)/1 var(--mono);letter-spacing:-.02em}
+.big small{font:500 15px var(--display);letter-spacing:.06em;color:var(--muted);margin-left:6px;text-transform:uppercase}
+.counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+.count{display:grid;gap:6px;border-left:3px solid var(--line);padding-left:12px}
+.count.t{border-color:var(--accent)}.count.s{border-color:var(--ok)}
+.pill{display:inline-block;padding:3px 10px;border-radius:99px;font:600 12px var(--display);letter-spacing:.08em;text-transform:uppercase;border:1px solid currentColor}
+.pill.ok{color:var(--ok)}.pill.warn{color:var(--warn)}.pill.bad{color:var(--bad)}
+.note{margin:0;padding:10px 12px;border-left:3px solid var(--warn);background:var(--tint);font-size:13px}
+.formula{font:400 12.5px var(--mono);color:var(--muted);margin:0;overflow-wrap:anywhere}
+.pwr{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
+.pwr>div{display:grid;gap:8px;align-content:start}
+.lines{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.ln{border:1px solid var(--line);border-radius:4px;padding:7px 9px;display:grid;gap:5px;font:12px var(--mono);min-width:0}
+.ln b{display:flex;align-items:center;gap:6px;font-weight:600}
+.ln i{width:10px;height:10px;border-radius:2px;display:inline-block;flex:none}
+.bar{height:4px;background:var(--line);border-radius:2px;overflow:hidden}
+.bar span{display:block;height:100%;background:var(--accent)}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:4px}
+table{width:100%;border-collapse:collapse;min-width:460px}
+th,td{padding:8px 10px;text-align:right;font:500 13px var(--mono);border-bottom:1px solid var(--line);white-space:nowrap}
+th{font:600 12px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+th:first-child,td:first-child{text-align:left}
+tr:last-child td{border-bottom:0}
+tr.sel td{background:var(--tint)}
+tr.sel td:first-child{font-weight:600}
+.mono{font-family:var(--mono)}
+@media (prefers-reduced-motion:no-preference){.bar span{transition:width .25s ease}}
+.btn{min-height:44px;padding:10px 18px;border:0;border-radius:4px;background:var(--accent);color:var(--accent-ink);font:600 14px var(--display);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+.btn:hover{filter:brightness(1.08)}
+.btn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{padding:4px 10px;border:1px solid var(--line);border-radius:99px;font:500 13px var(--mono);background:var(--field)}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>LED Wall Calculator</h1>
+      <p>Pixel count, panel quantity, power draw and Novastar Cat6 line count for a 500&nbsp;mm LED wall.</p>
+    </div>
+    <button type="button" class="btn" id="pdfTop">Download PDF summary</button>
+  </header>
+
+  <div class="layout">
+    <!-- INPUTS -->
+    <div class="col">
+      <section class="card" aria-labelledby="h-wall">
+        <h2 id="h-wall">Wall size</h2>
+        <div class="seg" id="unitSeg" role="group" aria-label="Unit">
+          <button type="button" data-v="m" aria-pressed="true">Meters</button>
+          <button type="button" data-v="ft" aria-pressed="false">Feet</button>
+        </div>
+        <div class="row2">
+          <label class="f"><span>Width <em id="uW" style="font-style:normal">(m)</em></span><input id="w" type="number" inputmode="decimal" min="0.5" step="0.1" value="6"></label>
+          <label class="f"><span>Height <em id="uH" style="font-style:normal">(m)</em></span><input id="h" type="number" inputmode="decimal" min="0.5" step="0.1" value="3.5"></label>
+        </div>
+        <div class="f"><span>Set height from width</span>
+          <div class="chips" id="ratios">
+            <button type="button" data-r="16:9">16:9</button><button type="button" data-r="16:10">16:10</button><button type="button" data-r="4:3">4:3</button><button type="button" data-r="21:9">21:9</button><button type="button" data-r="1:1">1:1</button>
+          </div>
+        </div>
+        <label class="f"><span>Fit to panel grid</span>
+          <select id="round"><option value="up">Round up to full panels</option><option value="nearest">Nearest full panel</option><option value="down">Round down to full panels</option></select>
+        </label>
+      </section>
+
+      <section class="card" aria-labelledby="h-pan">
+        <h2 id="h-pan">Panel and pixel pitch</h2>
+        <label class="f"><span>Pixel pitch</span><select id="pitch"></select></label>
+        <label class="f" id="cpWrap" hidden><span>Custom pitch (mm)</span><input id="cp" type="number" inputmode="decimal" min="0.3" step="0.01" value="2.5"></label>
+        <div class="f"><span>Panel size</span>
+          <div class="seg" id="cabSeg" role="group" aria-label="Panel size">
+            <button type="button" data-v="sq" aria-pressed="false">0.5×0.5</button>
+            <button type="button" data-v="tall" aria-pressed="false">0.5×1</button>
+            <button type="button" data-v="mix" aria-pressed="true">Mix</button>
+          </div>
+          <p class="hint" id="cabHint"></p>
+        </div>
+        <label class="f"><span>Max power per m² (W)</span><input id="wm2" type="number" inputmode="numeric" min="50" step="10" value="500"></label>
+        <p class="hint">Filled from the selected pitch. Replace it with the figure on your panel datasheet.</p>
+      </section>
+
+      <section class="card" aria-labelledby="h-pow">
+        <h2 id="h-pow">Power supply</h2>
+        <div class="f"><span>Voltage</span>
+          <div class="seg" id="voltSeg" role="group" aria-label="Voltage">
+            <button type="button" data-v="110" aria-pressed="false">110 V</button>
+            <button type="button" data-v="220" aria-pressed="true">220 V</button>
+          </div>
+        </div>
+        <div class="f"><span>Phase</span>
+          <div class="seg" id="phSeg" role="group" aria-label="Phase">
+            <button type="button" data-v="1" aria-pressed="true">Single phase</button>
+            <button type="button" data-v="3" aria-pressed="false">3 phase</button>
+          </div>
+        </div>
+        <label class="f"><span>Power factor</span><input id="pf" type="number" inputmode="decimal" min="0.5" max="1" step="0.01" value="0.95"></label>
+        <div class="row2">
+          <label class="f"><span>Circuit breaker</span><select id="brk"><option value="10">10 A</option><option value="13">13 A</option><option value="16" selected>16 A</option><option value="20">20 A</option><option value="32">32 A</option></select></label>
+          <label class="f"><span>Safety buffer (%)</span><input id="buf" type="number" inputmode="numeric" min="0" max="60" step="5" value="20"></label>
+        </div>
+        <p class="hint">Each circuit is loaded only up to the breaker rating less the buffer, to leave room for switch-on surge.</p>
+        <p class="hint">For 3 phase, the voltage is read as line to line.</p>
+      </section>
+
+      <section class="card" aria-labelledby="h-bri-in">
+        <h2 id="h-bri-in">Brightness</h2>
+        <div class="row2">
+          <label class="f"><span>Brightness setting</span><select id="bri"><option value="100" selected>100%</option><option value="90">90%</option><option value="80">80%</option><option value="70">70%</option><option value="60">60%</option><option value="50">50%</option><option value="40">40%</option><option value="30">30%</option><option value="20">20%</option><option value="10">10%</option></select></label>
+          <label class="f"><span>Max brightness (nits)</span><input id="nits" type="number" inputmode="numeric" min="100" step="50" value="800"></label>
+          <label class="f"><span>Typical content (%)</span><input id="cont" type="number" inputmode="numeric" min="5" max="100" step="5" value="33"></label>
+          <label class="f"><span>Fixed power share (%)</span><input id="fixp" type="number" inputmode="numeric" min="0" max="60" step="5" value="20"></label>
+        </div>
+        <p class="hint">Typical content is the average picture level of video, where full white is 100%. The fixed share is the power used by electronics, fans and supply losses at any brightness. Max brightness fills in from the pixel pitch.</p>
+      </section>
+
+      <section class="card" aria-labelledby="h-proc">
+        <h2 id="h-proc">Novastar processor</h2>
+        <label class="f"><span>Model</span><select id="proc"></select></label>
+        <div class="row2" id="cprocWrap" hidden>
+          <label class="f"><span>Cat6 ports</span><input id="cports" type="number" inputmode="numeric" min="1" step="1" value="4"></label>
+          <label class="f"><span>Max pixels at 60 Hz</span><input id="cmax" type="number" inputmode="numeric" min="1" step="1000" value="2300000"></label>
+        </div>
+        <label class="f"><span>Frame rate</span>
+          <select id="fps"><option value="24">24 Hz</option><option value="25">25 Hz</option><option value="30">30 Hz</option><option value="48">48 Hz</option><option value="50">50 Hz</option><option value="60" selected>60 Hz</option><option value="72">72 Hz</option><option value="75">75 Hz</option><option value="100">100 Hz</option><option value="120">120 Hz</option><option value="144">144 Hz</option><option value="240">240 Hz</option></select>
+        </label>
+        <label class="f"><span>Bit depth (load per Cat6 line at 60 Hz)</span>
+          <select id="cap"><option value="655360">8-bit · 655,360 px</option><option value="327680">10-bit · 327,680 px</option><option value="218453">12-bit · 218,453 px</option><option value="custom">Custom</option></select>
+        </label>
+        <p class="hint">Higher frame rates leave room for fewer pixels on each Cat6 line, so the line count rises.</p>
+        <label class="f" id="ccapWrap" hidden><span>Pixels per line at 60 Hz</span><input id="ccap" type="number" inputmode="numeric" min="1000" step="1000" value="655360"></label>
+      </section>
+
+      <section class="card" aria-labelledby="h-cabin">
+        <h2 id="h-cabin">Panel-to-panel cables</h2>
+        <label class="f"><span>Link length for 0.5 m steps</span><select id="plen"><option value="0.3" selected>0.3 m</option><option value="0.5">0.5 m</option></select></label>
+        <div class="row2">
+          <label class="f"><span>Ethernet cable run</span><select id="edir"><option value="v" selected>Vertical (column by column)</option><option value="h">Horizontal (row by row)</option></select></label>
+          <label class="f"><span>Power cable run</span><select id="pdir"><option value="v" selected>Vertical (column by column)</option><option value="h">Horizontal (row by row)</option></select></label>
+        </div>
+        <p class="hint">The run direction sets how panels are chained for the Cat6 lines and for the power circuits. Links over a 1 m tall panel use 1 m cables.</p>
+      </section>
+
+      <section class="card" aria-labelledby="h-rep">
+        <h2 id="h-rep">PDF summary</h2>
+        <label class="f"><span>Project name</span><input id="proj" type="text" maxlength="80" placeholder="e.g. Ballroom main screen" style="font-family:var(--body)"></label>
+        <label class="f"><span>Prepared by</span><input id="by" type="text" maxlength="80" placeholder="Name or company" style="font-family:var(--body)"></label>
+        <button type="button" class="btn" id="pdfBtn">Download PDF summary</button>
+        <p class="hint" id="pdfMsg" role="status">The PDF includes the preview, screen specs, panel counts, power, Cat6 lines, frame rate comparison, panel-to-panel cables, 16 A circuits, the processor comparison and assumptions.</p>
+      </section>
+    </div>
+
+    <!-- OUTPUTS -->
+    <div class="col">
+      <section class="card" aria-labelledby="h-prev">
+        <div class="head">
+          <h2 id="h-prev">Screen preview</h2>
+          <div class="seg" id="viewSeg" role="group" aria-label="Preview mode">
+            <button type="button" data-v="look" aria-pressed="true">Look</button>
+            <button type="button" data-v="panels" aria-pressed="false">Panels</button>
+            <button type="button" data-v="lines" aria-pressed="false">Cat6 lines</button>
+            <button type="button" data-v="power" aria-pressed="false">Circuits</button>
+          </div>
+        </div>
+        <div class="stage" id="stage"><canvas id="cv" role="img" aria-label="Scaled drawing of the LED wall"></canvas></div>
+        <p class="hint" id="cap1"></p>
+      </section>
+
+      <section class="card" aria-labelledby="h-spec">
+        <h2 id="h-spec">Screen</h2>
+        <dl class="spec" id="spec"></dl>
+      </section>
+
+      <section class="card" aria-labelledby="h-cnt">
+        <h2 id="h-cnt">Panels needed</h2>
+        <div class="counts" id="counts"></div>
+        <p class="hint" id="cntHint"></p>
+      </section>
+
+      <section class="card" aria-labelledby="h-pwr">
+        <h2 id="h-pwr">Power</h2>
+        <div class="pwr" id="pwr"></div>
+        <p class="formula" id="formula"></p>
+        <p class="note" id="pwrNote" hidden></p>
+      </section>
+
+      <section class="card" aria-labelledby="h-bri">
+        <h2 id="h-bri">Power by brightness</h2>
+        <div class="tbl"><table id="briTbl" style="min-width:640px"></table></div>
+        <p class="hint" id="briHint"></p>
+      </section>
+
+      <section class="card" aria-labelledby="h-cat">
+        <h2 id="h-cat">Cat6 lines from the processor</h2>
+        <div id="catTop"></div>
+        <p class="note" id="fpsNote" hidden></p>
+        <div class="lines" id="lines"></div>
+        <h3>Frame rate comparison for this wall</h3>
+        <div class="tbl"><table id="fpsTbl"></table></div>
+        <h3>All models for this wall</h3>
+        <div class="tbl"><table id="tbl"></table></div>
+        <p class="hint">Port counts and pixel limits come from published Novastar specs and can differ by hardware revision. Check the current datasheet before ordering. Lines are filled panel by panel along the Ethernet run direction you choose, and a panel is never split between two lines. Frame rate scales the capacity from the 60 Hz figure.</p>
+      </section>
+
+      <section class="card" aria-labelledby="h-cab">
+        <h2 id="h-cab">Panel-to-panel cables</h2>
+        <div class="counts" id="cabCounts"></div>
+        <div class="row2" id="cabLens"></div>
+        <p class="hint" id="cabHint"></p>
+      </section>
+
+      <section class="card" aria-labelledby="h-circ">
+        <h2 id="h-circ">Power circuits</h2>
+        <div id="circTop"></div>
+        <div class="counts" id="circCounts"></div>
+        <div class="tbl"><table id="circTbl"></table></div>
+        <p class="note" id="circNote" hidden></p>
+        <p class="hint" id="circHint"></p>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+var $=function(id){return document.getElementById(id)};
+var F=function(n,d){d=d||0;return Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})};
+
+var PITCHES=[
+ {n:'P1.04',g:'Indoor',p:1.04,px:480,w:600},
+ {n:'P1.25',g:'Indoor',p:1.25,px:400,w:650},
+ {n:'P1.56',g:'Indoor',p:1.5625,px:320,w:600},
+ {n:'P1.95',g:'Indoor',p:1.953,px:256,w:550},
+ {n:'P2.5',g:'Indoor',p:2.5,px:200,w:500},
+ {n:'P2.6',g:'Indoor',p:2.604,px:192,w:500},
+ {n:'P2.97',g:'Indoor',p:2.976,px:168,w:480},
+ {n:'P3.91',g:'Indoor',p:3.91,px:128,w:450},
+ {n:'P4.81',g:'Indoor',p:4.81,px:104,w:450},
+ {n:'P2.6',g:'Outdoor',p:2.604,px:192,w:700},
+ {n:'P2.97',g:'Outdoor',p:2.976,px:168,w:750},
+ {n:'P3.91',g:'Outdoor',p:3.91,px:128,w:800},
+ {n:'P4.81',g:'Outdoor',p:4.81,px:104,w:800},
+ {n:'P5',g:'Outdoor',p:5,px:100,w:750},
+ {n:'P6.25',g:'Outdoor',p:6.25,px:80,w:700},
+ {n:'P10',g:'Outdoor',p:10,px:50,w:800}
+];
+var PROCS=[
+ {n:'MSD300',ports:2,max:1310720},
+ {n:'MCTRL300',ports:2,max:1310720},
+ {n:'MCTRL600',ports:4,max:2304000},
+ {n:'MCTRL660',ports:4,max:2304000},
+ {n:'MCTRL660 PRO',ports:4,max:2304000},
+ {n:'MCTRL700',ports:6,max:3900000},
+ {n:'MCTRL4K',ports:16,max:8847360},
+ {n:'VX400',ports:4,max:2600000},
+ {n:'VX4S',ports:4,max:2300000},
+ {n:'VX600',ports:6,max:3900000},
+ {n:'VX6s',ports:6,max:3900000},
+ {n:'VX1000',ports:10,max:6500000},
+ {n:'VX16s',ports:16,max:10400000},
+ {n:'MX30',ports:10,max:6500000},
+ {n:'MX40 Pro',ports:20,max:13000000}
+];
+var STD=[['1:1',1],['5:4',1.25],['4:3',4/3],['3:2',1.5],['16:10',1.6],['16:9',16/9],['2:1',2],['21:9',21/9],['32:9',32/9]];
+var BREAKERS=[6,10,13,16,20,25,32,40,50,63,80,100,125,160,200,250,315,400,500,630];
+
+var S={unit:'m',cab:'mix',volt:220,phase:1,view:'look'};
+var M=null,R=null,specRows=[];
+
+/* ---- populate selects ---- */
+(function(){
+  var sel=$('pitch'),html='',cur='';
+  PITCHES.forEach(function(p,i){
+    if(p.g!==cur){ if(cur) html+='</optgroup>'; html+='<optgroup label="'+p.g+'">'; cur=p.g; }
+    html+='<option value="'+i+'">'+p.n+' · '+p.px+' px per 0.5 m</option>';
+  });
+  html+='</optgroup><option value="custom">Custom pitch…</option>';
+  sel.innerHTML=html; sel.value='5'; $('wm2').value=PITCHES[5].w;
+  var ps='';
+  PROCS.forEach(function(p,i){ps+='<option value="'+i+'">'+p.n+' · '+p.ports+' ports</option>'});
+  ps+='<option value="custom">Custom model…</option>';
+  $('proc').innerHTML=ps; $('proc').value='2';
+})();
+
+function getPitch(){
+  var v=$('pitch').value;
+  if(v==='custom'){var p=Math.max(.3,+$('cp').value||2.5);return {n:'P'+F(p,2).replace(/\.?0+$/,''),g:'Custom',p:p,px:Math.max(1,Math.round(500/p)),w:+$('wm2').value||500}}
+  return PITCHES[+v];
+}
+var FPS=[24,25,30,48,50,60,72,75,100,120,144,240];
+function fpsVal(){return +$('fps').value||60}
+function procMax(m,f){f=f||fpsVal();return f>60?Math.floor(m*60/f):m}
+function getProc(){
+  var p=$('proc').value==='custom'?{n:'Custom',ports:Math.max(1,+$('cports').value||1),max:Math.max(1,+$('cmax').value||1)}:PROCS[+$('proc').value];
+  return {n:p.n,ports:p.ports,base:p.max,max:procMax(p.max)};
+}
+function capBase(){return $('cap').value==='custom'?Math.max(1000,+$('ccap').value||655360):+$('cap').value}
+function getCap(){return Math.max(1000,Math.floor(capBase()*60/fpsVal()))}
+function packLines(capPx){
+  var cu=Math.max(1,Math.floor(capPx/(M.px*M.px))),cur=0,ln=0;
+  M.orderE.forEach(function(p){if(cur+p.h>cu&&cur>0){ln++;cur=0}cur+=p.h});
+  return ln+1;
+}
+function fpsRows(){
+  var pr=getProc(),f0=fpsVal();
+  return FPS.concat(FPS.indexOf(f0)<0?[f0]:[]).sort(function(a,b){return a-b}).map(function(f){
+    var cap=Math.max(1000,Math.floor(capBase()*60/f)),lines=packLines(cap),mx=procMax(pr.base,f);
+    var units=Math.max(Math.ceil(lines/pr.ports),Math.ceil(M.total/mx));
+    return {f:f,cap:cap,lines:lines,units:units,spare:units*pr.ports-lines,sel:f===f0};
+  });
+}
+function renderFps(){
+  M.fpsRows=fpsRows();
+  var T='<thead><tr><th>Frame rate</th><th>Pixels per line</th><th>Cat6 lines</th><th>Units</th><th>Spare ports</th></tr></thead><tbody>';
+  M.fpsRows.forEach(function(r){T+='<tr'+(r.sel?' class="sel"':'')+'><td>'+r.f+' Hz</td><td>'+F(r.cap)+'</td><td>'+r.lines+'</td><td>'+r.units+'</td><td>'+r.spare+'</td></tr>'});
+  $('fpsTbl').innerHTML=T+'</tbody>';
+  var n=$('fpsNote');
+  if(M.nt&&M.capUnits<2){n.hidden=false;n.textContent='At '+fpsVal()+' Hz one Cat6 line cannot carry a full 0.5 × 1 m panel. Lower the frame rate or the bit depth.'}
+  else if(M.capUnits<1||M.px*M.px>M.capPx){n.hidden=false;n.textContent='At '+fpsVal()+' Hz one Cat6 line cannot carry a full panel. Lower the frame rate or the bit depth.'}
+  else n.hidden=true;
+}
+
+/* ---- calculation ---- */
+function calc(){
+  var pt=getPitch(),k=S.unit==='m'?1:0.3048;
+  var wReq=Math.max(.1,(+$('w').value||0)*k),hReq=Math.max(.1,(+$('h').value||0)*k);
+  var mode=$('round').value;
+  var rnd=mode==='up'?function(x){return Math.ceil(x-1e-6)}:mode==='down'?function(x){return Math.floor(x+1e-6)}:Math.round;
+  var cols=Math.max(1,rnd(wReq/.5)),rows=Math.max(1,rnd(hReq/.5));
+  if(S.cab==='tall'&&rows%2){rows=(mode==='down'&&rows>1)?rows-1:rows+1}
+  var nt=S.cab==='sq'?0:Math.floor(rows/2);
+  var ns=S.cab==='sq'?rows:(S.cab==='tall'?0:rows-2*nt);
+  var panels=[],order=[];
+  for(var c=0;c<cols;c++){
+    var list=[],r=0,i;
+    for(i=0;i<nt;i++){list.push({c:c,r:r,h:2,t:'t',line:0});r+=2}
+    for(i=0;i<ns;i++){list.push({c:c,r:r,h:1,t:'s',line:0});r+=1}
+    list.forEach(function(p){panels.push(p)});
+    (c%2?list.slice().reverse():list).forEach(function(p){order.push(p)});
+  }
+  var orderH=[],bands={};
+  panels.forEach(function(p){(bands[p.r]=bands[p.r]||[]).push(p)});
+  Object.keys(bands).map(Number).sort(function(a,b){return a-b}).forEach(function(r,gi){
+    var row=bands[r].slice().sort(function(a,b){return a.c-b.c});
+    (gi%2?row.reverse():row).forEach(function(p){orderH.push(p)});
+  });
+  var eDir=$('edir').value==='h'?'h':'v',pDir=$('pdir').value==='h'?'h':'v';
+  var orderE=eDir==='h'?orderH:order,orderP=pDir==='h'?orderH:order;
+  var px=pt.px,capPx=getCap(),capUnits=Math.max(1,Math.floor(capPx/(px*px)));
+  var loads=[],counts=[],cur=0,ln=0;
+  orderE.forEach(function(p){
+    if(cur+p.h>capUnits&&cur>0){ln++;cur=0}
+    p.line=ln;cur+=p.h;loads[ln]=(loads[ln]||0)+p.h;counts[ln]=(counts[ln]||0)+1;
+  });
+  var ccW=+$('wm2').value||pt.w,ccV=S.volt,ccPh=S.phase,ccPf=Math.min(1,Math.max(.5,+$('pf').value||.95));
+  var ccRate=+$('brk').value||16,ccBufIn=parseFloat($('buf').value),ccBuf=Math.min(60,Math.max(0,isNaN(ccBufIn)?20:ccBufIn));
+  var ccVc=ccPh===3?ccV/Math.sqrt(3):ccV,ccUse=ccRate*(1-ccBuf/100),ccCap=ccVc*ccUse*ccPf;
+  var cl=[],cc=[],ci=0,cs=0,ccOver=false;
+  orderP.forEach(function(p){
+    var w=p.h*.25*ccW;
+    if(cs+w>ccCap+1e-9&&cs>0){ci++;cs=0}
+    p.circ=ci;cs+=w;cl[ci]=(cl[ci]||0)+w;cc[ci]=(cc[ci]||0)+1;
+    if(w>ccCap+1e-9)ccOver=true;
+  });
+  var shortLen=+$('plen').value||.3;
+  function links(same,ord){
+    var by={},tot=0,len=0,i;
+    for(i=1;i<ord.length;i++){
+      var a=ord[i-1],b=ord[i];
+      if(!same(a,b))continue;
+      var dd=a.c===b.c?(a.h+b.h)/4:.5,l=dd<=.5?shortLen:(dd<=1?1:1.5);
+      by[l]=(by[l]||0)+1;tot++;len+=l;
+    }
+    return {total:tot,by:by,len:len,spare:tot?Math.max(2,Math.ceil(tot*.05)):0};
+  }
+  var patch=links(function(a,b){return a.line===b.line},orderE),plink=links(function(a,b){return a.circ===b.circ},orderP);
+  var circ={n:ci+1,loads:cl,counts:cc,cap:ccCap,use:ccUse,rate:ccRate,buf:ccBuf,Vc:ccVc,pf:ccPf,
+    perSq:Math.floor(ccCap/(.25*ccW)+1e-9),perTall:Math.floor(ccCap/(.5*ccW)+1e-9),over:ccOver};
+  var W=cols*px,H=rows*px,total=W*H;
+  var wm=cols*.5,hm=rows*.5,area=wm*hm;
+  var P={max:area*(+$('wm2').value||pt.w)};
+  return {pt:pt,px:px,cols:cols,rows:rows,nt:nt*cols,ns:ns*cols,panels:panels,order:order,
+    lines:ln+1,loads:loads,lcounts:counts,capPx:capPx,capUnits:capUnits,
+    W:W,H:H,total:total,wm:wm,hm:hm,area:area,Pmax:P.max,Ptyp:0,wReq:wReq,hReq:hReq,patch:patch,plink:plink,circ:circ,orderE:orderE,orderP:orderP,eDir:eDir,pDir:pDir};
+}
+function gcd(a,b){return b?gcd(b,a%b):a}
+function lineColor(i){return 'hsl('+Math.round((i*137.5+20)%360)+',62%,52%)'}
+
+/* ---- render ---- */
+function render(){
+  M=calc();
+  var pt=M.pt,k=S.unit==='m'?1:.3048;
+  var g=gcd(M.cols,M.rows),rw=M.cols/g,rh=M.rows/g,dec=M.W/M.H;
+  var best=STD[0],bd=1e9;
+  STD.forEach(function(s){var d=Math.abs(Math.log(dec/s[1]));if(d<bd){bd=d;best=s}});
+  var diffPct=(dec/best[1]-1)*100;
+  var diag=Math.sqrt(M.wm*M.wm+M.hm*M.hm)/.0254;
+  var hint={sq:'All 0.5 m × 0.5 m cabinets.',tall:'All 0.5 m × 1 m cabinets. Height is kept to whole metres.',mix:'1 m tall cabinets first, one row of 0.5 m cabinets when the height is an odd number of 0.5 m rows.'};
+  $('cabHint').textContent=hint[S.cab];
+
+  var adj=(Math.abs(M.wm-M.wReq)>.001||Math.abs(M.hm-M.hReq)>.001)?' (you asked for '+F(M.wReq/k,2)+' × '+F(M.hReq/k,2)+' '+S.unit+')':'';
+  specRows=[
+    ['Resolution',F(M.W)+' × '+F(M.H)+' px'],
+    ['Total pixels',F(M.total)+' px'],
+    ['Aspect ratio',rw+':'+rh+' ('+F(dec,3)+':1)'],
+    ['Closest standard',best[0]+' ('+(diffPct>=0?'+':'')+F(diffPct,1)+'%)'],
+    ['Built size, m',F(M.wm,2)+' × '+F(M.hm,2)+' m'],
+    ['Built size, ft',F(M.wm/.3048,2)+' × '+F(M.hm/.3048,2)+' ft'],
+    ['Screen area',F(M.area,2)+' m² · '+F(M.area/.09290304,1)+' ft²'],
+    ['Diagonal',F(diag,0)+' in'],
+    ['Pixel pitch',pt.n+' · '+F(pt.p,3).replace(/0+$/,'').replace(/\.$/,'')+' mm'],
+    ['Pixels per m²',F(Math.pow(1000/pt.p,2))+' px/m²'],
+    ['Frame rate',fpsVal()+' Hz'],
+    ['Pixels per Cat6 line',F(M.capPx)+' px'],
+    ['Min. viewing distance','≈ '+F(pt.p,1)+' m'],
+    ['Panel grid',M.cols+' across × '+M.rows+' high (0.5 m)']
+  ];
+  $('spec').innerHTML=specRows.map(function(r){return '<div><dt>'+r[0]+'</dt><dd>'+r[1]+'</dd></div>'}).join('');
+  $('cap1').textContent='Drawn to scale at the built size'+adj+'. The Look view is a test pattern, with panel joints shown.';
+
+  /* panels */
+  var tot=M.nt+M.ns,ppx=M.px;
+  var cnt='';
+  if(M.nt)cnt+='<div class="count t"><span class="lbl">0.5 × 1 m panels</span><span class="big">'+F(M.nt)+'</span><span class="mono hint">'+ppx+' × '+(ppx*2)+' px each</span></div>';
+  if(M.ns)cnt+='<div class="count s"><span class="lbl">0.5 × 0.5 m panels</span><span class="big">'+F(M.ns)+'</span><span class="mono hint">'+ppx+' × '+ppx+' px each</span></div>';
+  cnt+='<div class="count"><span class="lbl">Total panels</span><span class="big">'+F(tot)+'</span><span class="mono hint">'+F(M.cols*M.rows)+' × 0.25 m² cells</span></div>';
+  $('counts').innerHTML=cnt;
+  var all500=M.cols*M.rows;
+  $('cntHint').textContent='Same wall built only from 0.5 × 0.5 m panels: '+F(all500)+' panels.'+((M.rows%2===0)?' Built only from 0.5 × 1 m panels: '+F(all500/2)+' panels.':'');
+
+  /* power */
+  var V=S.volt,ph=S.phase,pf=Math.min(1,Math.max(.5,+$('pf').value||.95));
+  var amps=function(P){return ph===3?P/(Math.sqrt(3)*V*pf):P/(V*pf)};
+  var bm=briModel();
+  M.Ptyp=powerAt(bm.sel/100,bm.cont,bm);
+  var aMax=amps(M.Pmax),aTyp=amps(M.Ptyp);
+  var br=BREAKERS.find(function(b){return b>=aMax*1.25})||Math.ceil(aMax*1.25);
+  var perPanel=M.Pmax/Math.max(1,tot);
+  $('pwr').innerHTML=
+    '<div><span class="lbl">Maximum load</span><span class="big">'+F(M.Pmax)+'<small>W</small></span><span class="mono hint">'+F(M.Pmax/1000,2)+' kW · '+F(M.Pmax/pf/1000,2)+' kVA</span></div>'+
+    '<div><span class="lbl">Current at maximum'+(ph===3?' (per phase)':'')+'</span><span class="big">'+F(aMax,1)+'<small>A</small></span><span class="mono hint">Breaker suggestion: '+br+' A'+(ph===3?' per phase':'')+'</span></div>'+
+    '<div><span class="lbl">Typical load at '+bm.sel+'% brightness</span><span class="big">'+F(M.Ptyp)+'<small>W</small></span><span class="mono hint">'+F(aTyp,1)+' A · video at '+F(bm.cont*100,0)+'% content</span></div>'+
+    '<div><span class="lbl">Supply</span><span class="mono" style="font-size:15px">'+V+' V · '+(ph===3?'3 phase':'single phase')+' · PF '+F(pf,2)+'</span><span class="mono hint">≈ '+F(perPanel)+' W per panel at maximum</span></div>';
+  $('formula').textContent=ph===3?'I = P ÷ (√3 × V × PF) = '+F(M.Pmax)+' ÷ (1.732 × '+V+' × '+F(pf,2)+') = '+F(aMax,1)+' A on each phase':'I = P ÷ (V × PF) = '+F(M.Pmax)+' ÷ ('+V+' × '+F(pf,2)+') = '+F(aMax,1)+' A';
+  var pn=$('pwrNote');
+  if(ph===1&&aMax>63){pn.hidden=false;pn.textContent='This load is above 63 A on one phase. Split it across several circuits or use a 3 phase supply.'}
+  else if(ph===3&&V===110){pn.hidden=false;pn.textContent='110 V line to line is uncommon for 3 phase. If you meant 110 V to neutral, the line to line voltage is about 190 V.'}
+  else pn.hidden=true;
+
+  /* cat6 */
+  var pr=getProc();
+  var unitsN=Math.max(Math.ceil(M.lines/pr.ports),Math.ceil(M.total/pr.max));
+  var fit=unitsN===1;
+  var pill=fit?'<span class="pill ok">Fits one unit</span>':'<span class="pill warn">Needs '+unitsN+' units</span>';
+  var msg=fit?(M.lines+' of '+pr.ports+' ports used · '+F(M.total/pr.max*100,0)+'% of the '+F(pr.max)+' px limit')
+             :(M.lines+' lines over '+pr.ports+' ports each'+(M.total>pr.max?' · pixels exceed the '+F(pr.max)+' px limit of one unit':''));
+  $('catTop').innerHTML='<div style="display:flex;flex-wrap:wrap;gap:12px 28px;align-items:flex-end"><div><span class="lbl">Cat6 lines required</span><div class="big" style="color:var(--accent)">'+M.lines+'<small>lines</small></div></div><div style="display:grid;gap:6px"><div>'+pill+'</div><span class="mono hint">'+pr.n+' · '+msg+'</span><span class="mono hint">At '+fpsVal()+' Hz each line carries up to '+F(M.capPx)+' px, about '+M.capUnits+' cells of 0.5 × 0.5 m at '+M.px+' px.</span></div></div>';
+  var L='';
+  var show=Math.min(M.lines,48);
+  for(var i=0;i<show;i++){
+    var pct=Math.min(100,(M.loads[i]*M.px*M.px)/M.capPx*100);
+    L+='<div class="ln"><b><i style="background:'+lineColor(i)+'"></i>Line '+(i+1)+'</b><span>'+M.lcounts[i]+' panels · '+F(M.loads[i]*M.px*M.px)+' px</span><div class="bar"><span style="width:'+pct.toFixed(1)+'%"></span></div><span>'+F(pct,0)+'% loaded</span></div>';
+  }
+  if(M.lines>show)L+='<div class="ln"><b>+ '+(M.lines-show)+' more lines</b></div>';
+  $('lines').innerHTML=L;
+  var T='<thead><tr><th>Model</th><th>Ports</th><th>Max px</th><th>Units</th><th>Spare ports</th></tr></thead><tbody>';
+  var sel=$('proc').value;
+  PROCS.forEach(function(p,i){
+    var u=Math.max(Math.ceil(M.lines/p.ports),Math.ceil(M.total/procMax(p.max)));
+    T+='<tr'+(String(i)===sel?' class="sel"':'')+'><td>'+p.n+'</td><td>'+p.ports+'</td><td>'+F(procMax(p.max))+'</td><td>'+u+'</td><td>'+(u*p.ports-M.lines)+'</td></tr>';
+  });
+  if(sel==='custom'){
+    T+='<tr class="sel"><td>Custom</td><td>'+pr.ports+'</td><td>'+F(pr.max)+'</td><td>'+unitsN+'</td><td>'+(unitsN*pr.ports-M.lines)+'</td></tr>';
+  }
+  $('tbl').innerHTML=T+'</tbody>';
+  renderFps();
+  R={tot:tot,V:V,ph:ph,pf:pf,aMax:aMax,aTyp:aTyp,br:br,perPanel:perPanel,pr:pr,unitsN:unitsN,formula:$('formula').textContent,note:pn.hidden?'':pn.textContent};
+  renderCabling();
+  renderBri();
+  draw();
+}
+
+function briModel(){
+  var fixed=Math.min(.6,Math.max(0,(parseFloat($('fixp').value)||0)/100));
+  var cont=Math.min(1,Math.max(.05,(parseFloat($('cont').value)||33)/100));
+  var nits=Math.max(1,+$('nits').value||800);
+  return {fixed:fixed,cont:cont,nits:nits,sel:+$('bri').value||100};
+}
+function powerAt(b,content,m){return M.Pmax*(m.fixed+(1-m.fixed)*b*content)}
+function ampsOf(P){
+  var pf=Math.min(1,Math.max(.5,+$('pf').value||.95));
+  return S.phase===3?P/(Math.sqrt(3)*S.volt*pf):P/(S.volt*pf);
+}
+function briRows(){
+  var m=briModel(),rows=[];
+  [100,90,80,70,60,50,40,30,20,10,0].forEach(function(l){
+    var b=l/100,full=powerAt(b,1,m),typ=powerAt(b,m.cont,m);
+    rows.push({l:l,nits:Math.round(m.nits*b),full:full,fullA:ampsOf(full),typ:typ,typA:ampsOf(typ),sel:l===m.sel});
+  });
+  return rows;
+}
+function renderBri(){
+  var m=briModel();
+  M.bm=m;M.bright=briRows();
+  var T='<thead><tr><th>Brightness</th><th>Approx. nits</th><th>Full white W</th><th>Full white A</th><th>Typical video W</th><th>Typical video A</th><th></th></tr></thead><tbody>';
+  M.bright.forEach(function(r){
+    T+='<tr'+(r.sel?' class="sel"':'')+'><td>'+r.l+'%'+(r.l===0?' (black)':'')+'</td><td>'+F(r.nits)+'</td><td>'+F(r.full)+'</td><td>'+F(r.fullA,1)+'</td><td>'+F(r.typ)+'</td><td>'+F(r.typA,1)+'</td><td style="width:110px"><div class="bar"><span style="width:'+(r.full/M.Pmax*100).toFixed(1)+'%"></span></div></td></tr>';
+  });
+  $('briTbl').innerHTML=T+'</tbody>';
+  $('briHint').textContent='Power = maximum load × (fixed share + (1 − fixed share) × brightness × content). Full white uses 100% content, typical video uses '+F(m.cont*100,0)+'%. The fixed share is '+F(m.fixed*100,0)+'% and the 100% row matches the maximum load. This is a linear estimate. Check the panel datasheet for typical and maximum figures at the brightness you plan to use.';
+}
+function snakeWord(d){return d==='h'?'row':'column'}
+function dirName(d){return d==='h'?'Horizontal (row by row)':'Vertical (column by column)'}
+function lensList(o){
+  var ks=Object.keys(o).map(Number).sort(function(a,b){return a-b});
+  return ks.length?ks.map(function(l){return '<span class="tag">'+o[l]+' × '+F(l,1)+' m</span>'}).join(''):'<span class="hint">None</span>';
+}
+function renderCabling(){
+  var ca=M.circ,pa=M.patch,pw=M.plink,ph=S.phase;
+  function cnt(cls,lbl,val,sub){return '<div class="count '+cls+'"><span class="lbl">'+lbl+'</span><span class="big">'+val+'</span><span class="mono hint">'+sub+'</span></div>'}
+  $('cabCounts').innerHTML=
+    cnt('t','Cat6 runs to wall',F(M.lines),'processor to first panel, cut to length on site')+
+    cnt('s','Ethernet patch cables',F(pa.total),'panel to panel, '+F(pa.total+pa.spare)+' with spares')+
+    cnt('','Power link cables',F(pw.total),'panel to panel, '+F(pw.total+pw.spare)+' with spares')+
+    cnt('','Power feed cables',F(ca.n),'distribution to first panel of each circuit');
+  $('cabLens').innerHTML=
+    '<div class="f"><span>Ethernet patch lengths (+ '+pa.spare+' spares)</span><div class="tags">'+lensList(pa.by)+'</div></div>'+
+    '<div class="f"><span>Power link lengths (+ '+pw.spare+' spares)</span><div class="tags">'+lensList(pw.by)+'</div></div>';
+  $('cabHint').textContent='Every Cat6 line of n panels needs n − 1 patch cables, and every circuit of n panels needs n − 1 power links. Ethernet runs are '+dirName(M.eDir).toLowerCase()+' and power runs are '+dirName(M.pDir).toLowerCase()+', as shown in the Cat6 lines and Circuits views. Total length: '+F(pa.len,1)+' m Ethernet, '+F(pw.len,1)+' m power. Spares are 5%, minimum 2.';
+
+  $('circTop').innerHTML='<div style="display:flex;flex-wrap:wrap;gap:12px 28px;align-items:flex-end"><div><span class="lbl">'+ca.rate+' A circuits required</span><div class="big" style="color:var(--accent)">'+ca.n+'<small>circuits</small></div></div><div style="display:grid;gap:6px"><span class="mono hint">Usable '+F(ca.use,1)+' A per circuit after the '+F(ca.buf,0)+'% buffer</span><span class="mono hint">= '+F(ca.cap)+' W at '+F(ca.Vc,0)+' V, PF '+F(ca.pf,2)+'</span></div></div>';
+  var cc='';
+  cc+=cnt('s','0.5 × 0.5 m panels per circuit',F(ca.perSq),'at maximum power');
+  cc+=cnt('t','0.5 × 1 m panels per circuit',F(ca.perTall),'at maximum power');
+  cc+=cnt('','Usable power per circuit',F(ca.cap)+'<small>W</small>',F(ca.rate*ca.Vc*ca.pf)+' W at the full breaker rating');
+  if(ph===3)cc+=cnt('','Circuits per phase',F(Math.ceil(ca.n/3)),'spread over L1, L2 and L3');
+  $('circCounts').innerHTML=cc;
+  var T='<thead><tr><th>Circuit</th>'+(ph===3?'<th>Phase</th>':'')+'<th>Panels</th><th>Load W</th><th>Load A</th><th>% of breaker</th></tr></thead><tbody>';
+  var lim=Math.min(ca.n,150);
+  for(var i=0;i<lim;i++){
+    var a=ca.loads[i]/(ca.Vc*ca.pf);
+    T+='<tr><td>C'+(i+1)+'</td>'+(ph===3?'<td>L'+(i%3+1)+'</td>':'')+'<td>'+ca.counts[i]+'</td><td>'+F(ca.loads[i])+'</td><td>'+F(a,1)+'</td><td>'+F(a/ca.rate*100,0)+'%</td></tr>';
+  }
+  if(ca.n>lim)T+='<tr><td>+ '+(ca.n-lim)+' more</td><td></td><td></td><td></td><td></td>'+(ph===3?'<td></td>':'')+'</tr>';
+  $('circTbl').innerHTML=T+'</tbody>';
+  var cn=$('circNote');
+  if(ca.over){cn.hidden=false;cn.textContent='One panel needs more than the usable power of a single circuit. Choose a larger breaker or lower the safety buffer.'}else cn.hidden=true;
+  $('circHint').textContent='Panels are chained in a '+snakeWord(M.pDir)+' snake and a circuit is filled until the breaker rating less the safety buffer is reached, using each panel at its maximum power.'+(ph===3?' On 3 phase, each circuit is fed from one phase at line to neutral voltage ('+F(ca.Vc,0)+' V).':'');
+}
+
+/* ---- drawing ---- */
+function css(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}
+function draw(o){
+  if(!M)return;
+  if(!(o&&o.canvas))o={};
+  var view=o.view||S.view;
+  var cv=o.canvas||$('cv'),box=$('stage'),Wc=o.width||Math.max(260,box.clientWidth);
+  var m=40,maxH=o.canvas?400:470;
+  var s=Math.min((Wc-2*m)/M.wm,(maxH-2*m)/M.hm);
+  var Hc=Math.round(M.hm*s+2*m);
+  var dpr=o.dpr||window.devicePixelRatio||1;
+  cv.style.height=Hc+'px';cv.width=Math.round(Wc*dpr);cv.height=Math.round(Hc*dpr);
+  var x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);
+  var P=o.print;
+  var muted=P?'#bdbdbd':css('--muted'),ink=P?'#ffffff':css('--ink'),line=P?'#444444':css('--line'),accent=P?'#ff8a1f':css('--accent'),ok=P?'#d9d9d9':css('--ok'),field=P?'#000000':css('--field');
+  x.fillStyle=field;x.fillRect(0,0,Wc,Hc);
+  var ww=M.wm*s,hh=M.hm*s,x0=(Wc-ww)/2,y0=m,u=.5*s;
+  var mono='"IBM Plex Mono",ui-monospace,monospace';
+
+  x.save();x.beginPath();x.rect(x0,y0,ww,hh);x.clip();
+  if(view==='look'){
+    var cols=['#ffffff','#ffe600','#00e5ff','#00d44a','#ff2bd6','#ff2a2a','#2a4cff'];
+    var bw=ww/7,i;
+    for(i=0;i<7;i++){x.fillStyle=cols[i];x.fillRect(x0+i*bw,y0,bw+1,hh*.62)}
+    var cols2=['#2a4cff','#000','#ff2bd6','#000','#00e5ff','#000','#ffffff'];
+    for(i=0;i<7;i++){x.fillStyle=cols2[i];x.fillRect(x0+i*bw,y0+hh*.62,bw+1,hh*.12)}
+    var gr=x.createLinearGradient(x0,0,x0+ww,0);gr.addColorStop(0,'#000');gr.addColorStop(1,'#fff');
+    x.fillStyle=gr;x.fillRect(x0,y0+hh*.74,ww,hh*.26+1);
+    var r=Math.min(ww,hh)*.24,cx=x0+ww/2,cy=y0+hh/2;
+    x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.arc(cx,cy,r,0,6.2832);x.stroke();
+    x.beginPath();x.moveTo(cx-r*1.3,cy);x.lineTo(cx+r*1.3,cy);x.moveTo(cx,cy-r*1.3);x.lineTo(cx,cy+r*1.3);x.stroke();
+    var lab=F(M.W)+' × '+F(M.H)+' px';
+    x.font='600 '+Math.max(11,Math.min(20,ww/22))+'px '+mono;
+    var tw=x.measureText(lab).width;
+    x.fillStyle='rgba(0,0,0,.72)';x.fillRect(cx-tw/2-10,cy-14,tw+20,28);
+    x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';x.fillText(lab,cx,cy+1);
+    x.strokeStyle='rgba(0,0,0,.5)';x.lineWidth=1;
+    M.panels.forEach(function(p){x.strokeRect(x0+p.c*u+.5,y0+p.r*u+.5,u,p.h*u)});
+  }else{
+    x.fillStyle=field;x.fillRect(x0,y0,ww,hh);
+    M.panels.forEach(function(p){
+      var px_=x0+p.c*u,py=y0+p.r*u,pw=u,ph=p.h*u;
+      if(view==='panels'){x.globalAlpha=.30;x.fillStyle=p.t==='t'?accent:ok;x.fillRect(px_,py,pw,ph);x.globalAlpha=1}
+      else{x.fillStyle=lineColor(view==='power'?p.circ+4:p.line);x.globalAlpha=.88;x.fillRect(px_,py,pw,ph);x.globalAlpha=1}
+      x.strokeStyle=view==='panels'?line:'rgba(0,0,0,.45)';x.lineWidth=1;x.strokeRect(px_+.5,py+.5,pw-1,ph-1);
+      if(u>=34){
+        x.font='500 '+Math.min(13,u/3.9)+'px '+mono;x.textAlign='center';x.textBaseline='middle';
+        x.fillStyle=view==='panels'?ink:'#fff';
+        var t=view==='panels'?(p.t==='t'?'0.5×1':'0.5²'):((view==='power'?'C'+(p.circ+1):'L'+(p.line+1)));
+        if(view!=='panels'){x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=3}
+        x.fillText(t,px_+pw/2,py+ph/2);x.shadowBlur=0;
+      }
+    });
+    if(view==='lines'||view==='power'){
+      x.strokeStyle='rgba(255,255,255,.9)';x.lineWidth=1.5;x.beginPath();
+      var ord=view==='power'?M.orderP:M.orderE;
+      ord.forEach(function(p,i){var cx=x0+p.c*u+u/2,cy=y0+(p.r+p.h/2)*u;var brk=i===0||(view==='power'&&p.circ!==ord[i-1].circ)||(view==='lines'&&p.line!==ord[i-1].line);brk?x.moveTo(cx,cy):x.lineTo(cx,cy)});
+      x.stroke();
+    }
+  }
+  x.restore();
+  x.strokeStyle=ink;x.lineWidth=1.5;x.strokeRect(x0-.5,y0-.5,ww+1,hh+1);
+
+  /* dimension lines */
+  x.strokeStyle=muted;x.fillStyle=muted;x.lineWidth=1;x.font='500 12px '+mono;
+  var ty=y0-12;
+  x.beginPath();x.moveTo(x0,ty);x.lineTo(x0+ww,ty);x.moveTo(x0,ty-4);x.lineTo(x0,ty+4);x.moveTo(x0+ww,ty-4);x.lineTo(x0+ww,ty+4);x.stroke();
+  x.textAlign='center';x.textBaseline='bottom';
+  x.fillText(F(M.wm,2)+' m · '+F(M.wm/.3048,1)+' ft',x0+ww/2,ty-5);
+  var lx=x0-12;
+  x.beginPath();x.moveTo(lx,y0);x.lineTo(lx,y0+hh);x.moveTo(lx-4,y0);x.lineTo(lx+4,y0);x.moveTo(lx-4,y0+hh);x.lineTo(lx+4,y0+hh);x.stroke();
+  x.save();x.translate(lx-6,y0+hh/2);x.rotate(-Math.PI/2);x.textAlign='center';x.textBaseline='bottom';
+  x.fillText(F(M.hm,2)+' m · '+F(M.hm/.3048,1)+' ft',0,0);x.restore();
+  x.textAlign='center';x.textBaseline='top';
+  x.fillText(M.cols+' × '+M.rows+' cells · '+F(M.W)+' × '+F(M.H)+' px',x0+ww/2,y0+hh+10);
+}
+
+/* ---- PDF writer (built in, no external library) ---- */
+function PdfDoc(){
+  var PT=72/25.4,PGH=297,pages=[],cur=null,imgs=[];
+  var mc=document.createElement('canvas').getContext('2d');
+  var FM={R:'F1',B:'F2',M:'F3',MB:'F4'};
+  function clean(s){return String(s).replace(/≈/g,'~').replace(/√/g,'sqrt').replace(/[–—]/g,'-').replace(/…/g,'...').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[^\x20-\x7E\xA0-\xFF]/g,'?')}
+  function esc(s){return clean(s).replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)')}
+  function num(n){return String(Math.round(n*100)/100)}
+  function col(c){return num(c[0])+' '+num(c[1])+' '+num(c[2])}
+  function bytes(s){var u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i)&255;return u}
+  this.width=function(s,size,f){
+    s=clean(s);
+    if(f==='M'||f==='MB')return s.length*.6*size/PT;
+    mc.font=(f==='B'?'bold ':'')+'100px Arial, Helvetica, sans-serif';
+    return mc.measureText(s).width/100*size/PT;
+  };
+  var self=this;
+  this.bg=null;
+  this.addPage=function(){cur=[];pages.push(cur);if(self.bg)cur.push(col(self.bg)+' rg 0 0 595.28 841.89 re f')};
+  this.eachPage=function(fn){var n=pages.length;for(var i=0;i<n;i++){cur=pages[i];fn(i,n)}};
+  this.text=function(s,x,y,o){
+    o=o||{};var f=o.font||'R',sz=o.size||10;
+    var w=self.width(s,sz,f)+(o.sp?clean(s).length*o.sp/PT:0);
+    if(o.rot){
+      cur.push('BT /'+FM[f]+' '+num(sz)+' Tf '+col(o.color||[0,0,0])+' rg 0 1 -1 0 '+num(x*PT)+' '+num((PGH-y)*PT-w*PT/2)+' Tm ('+esc(s)+') Tj ET');
+      return;
+    }
+    if(o.align==='r')x-=w;else if(o.align==='c')x-=w/2;
+    cur.push('BT /'+FM[f]+' '+num(sz)+' Tf '+col(o.color||[0,0,0])+' rg '+(o.sp?num(o.sp)+' Tc ':'0 Tc ')+num(x*PT)+' '+num((PGH-y)*PT)+' Td ('+esc(s)+') Tj ET');
+  };
+  this.rect=function(x,y,w,h,o){
+    var op='';
+    if(o.fill)op+=col(o.fill)+' rg ';
+    if(o.stroke)op+=col(o.stroke)+' RG '+num((o.lw||.3)*PT)+' w ';
+    cur.push(op+num(x*PT)+' '+num((PGH-y-h)*PT)+' '+num(w*PT)+' '+num(h*PT)+' re '+(o.fill&&o.stroke?'B':(o.fill?'f':'S')));
+  };
+  this.line=function(x1,y1,x2,y2,c,lw,dash){
+    cur.push('q '+col(c)+' RG '+num((lw||.3)*PT)+' w '+(dash?'['+num(dash[0]*PT)+' '+num(dash[1]*PT)+'] 0 d ':'')+num(x1*PT)+' '+num((PGH-y1)*PT)+' m '+num(x2*PT)+' '+num((PGH-y2)*PT)+' l S Q');
+  };
+  this.circle=function(cx,cy,r,c,lw){
+    var X=cx*PT,Y=(PGH-cy)*PT,R=r*PT,k=.5523*R;
+    cur.push('q '+col(c)+' RG '+num(lw*PT)+' w '+num(X+R)+' '+num(Y)+' m '+
+      num(X+R)+' '+num(Y+k)+' '+num(X+k)+' '+num(Y+R)+' '+num(X)+' '+num(Y+R)+' c '+
+      num(X-k)+' '+num(Y+R)+' '+num(X-R)+' '+num(Y+k)+' '+num(X-R)+' '+num(Y)+' c '+
+      num(X-R)+' '+num(Y-k)+' '+num(X-k)+' '+num(Y-R)+' '+num(X)+' '+num(Y-R)+' c '+
+      num(X+k)+' '+num(Y-R)+' '+num(X+R)+' '+num(Y-k)+' '+num(X+R)+' '+num(Y)+' c S Q');
+  };
+  this.poly=function(pts,c,lw){
+    if(pts.length<2)return;
+    var op='q '+col(c)+' RG '+num(lw*PT)+' w 1 j 1 J ';
+    pts.forEach(function(p,i){op+=num(p[0]*PT)+' '+num((PGH-p[1])*PT)+(i?' l ':' m ')});
+    cur.push(op+'S Q');
+  };
+  this.addImage=function(url,w,h){
+    var bin=atob(url.split(',')[1]),u=new Uint8Array(bin.length);
+    for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+    imgs.push({d:u,w:w,h:h});return imgs.length-1;
+  };
+  this.image=function(i,x,y,w,h){
+    cur.push('q '+num(w*PT)+' 0 0 '+num(h*PT)+' '+num(x*PT)+' '+num((PGH-y-h)*PT)+' cm /Im'+i+' Do Q');
+  };
+  this.blob=function(title){
+    var chunks=[],pos=0,offs=[],ni=imgs.length,np=pages.length,i;
+    function push(x){if(typeof x==='string')x=bytes(x);chunks.push(x);pos+=x.length}
+    function obj(n,body,bin){offs[n]=pos;push(n+' 0 obj\n'+body);if(bin){push('\nstream\n');push(bin);push('\nendstream')}push('\nendobj\n')}
+    var firstPage=7+ni,infoN=firstPage+2*np,size=infoN+1,kids=[];
+    for(i=0;i<np;i++)kids.push((firstPage+2*i)+' 0 R');
+    push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+    obj(1,'<</Type/Catalog/Pages 2 0 R>>');
+    obj(2,'<</Type/Pages/Count '+np+'/Kids ['+kids.join(' ')+']>>');
+    obj(3,'<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>');
+    obj(4,'<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold/Encoding/WinAnsiEncoding>>');
+    obj(5,'<</Type/Font/Subtype/Type1/BaseFont/Courier/Encoding/WinAnsiEncoding>>');
+    obj(6,'<</Type/Font/Subtype/Type1/BaseFont/Courier-Bold/Encoding/WinAnsiEncoding>>');
+    var xo='';
+    for(i=0;i<ni;i++){
+      xo+='/Im'+i+' '+(7+i)+' 0 R ';
+      obj(7+i,'<</Type/XObject/Subtype/Image/Width '+imgs[i].w+'/Height '+imgs[i].h+'/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length '+imgs[i].d.length+'>>',imgs[i].d);
+    }
+    var res='<</Font<</F1 3 0 R/F2 4 0 R/F3 5 0 R/F4 6 0 R>>/XObject<<'+xo+'>>>>';
+    for(i=0;i<np;i++){
+      var pn=firstPage+2*i,content=bytes(pages[i].join('\n'));
+      obj(pn,'<</Type/Page/Parent 2 0 R/MediaBox[0 0 595.28 841.89]/Resources '+res+'/Contents '+(pn+1)+' 0 R>>');
+      obj(pn+1,'<</Length '+content.length+'>>',content);
+    }
+    obj(infoN,'<</Title ('+esc(title)+')/Producer (LED Wall Calculator)>>');
+    var xr=pos,x='xref\n0 '+size+'\n0000000000 65535 f \n';
+    for(i=1;i<size;i++)x+=('0000000000'+offs[i]).slice(-10)+' 00000 n \n';
+    push(x+'trailer\n<</Size '+size+'/Root 1 0 R/Info '+infoN+' 0 R>>\nstartxref\n'+xr+'\n%%EOF');
+    return new Blob(chunks,{type:'application/pdf'});
+  };
+}
+
+function snapshot(view,wd,dp){
+  var c=document.createElement('canvas');
+  draw({canvas:c,width:wd||700,view:view,print:true,dpr:dp||2});
+  return {url:c.toDataURL('image/jpeg',.92),w:c.width,h:c.height};
+}
+
+function buildReport(){
+  var d=new PdfDoc();d.bg=[0,0,0];var mg=14,PW=210,PH=297,cw=PW-2*mg,y=0;
+  var INK=[1,1,1],MUT=[.72,.72,.72],LN=[.27,.27,.27],ACC=[1,.54,.12],TINT=[.20,.11,.04];
+  var proj=($('proj').value||'').trim()||'Untitled project',by=($('by').value||'').trim();
+  var dateStr=new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
+  var pt=M.pt,pr=R.pr,wm2=+$('wm2').value||pt.w,ppx=M.px,ca=M.circ,pa=M.patch,pw=M.plink;
+
+  function page(){d.addPage();y=mg}
+  function need(h){if(y+h>PH-mg-8)page()}
+  function fit(s,maxw,size,f){while(size>6&&d.width(s,size,f)>maxw)size-=.5;return size}
+  function wrap(s,maxw,size,f){
+    var out=[],ln='';
+    String(s).split(/\s+/).forEach(function(w){var t=ln?ln+' '+w:w;if(ln&&d.width(t,size,f)>maxw){out.push(ln);ln=w}else ln=t});
+    if(ln)out.push(ln);return out;
+  }
+  function para(s,size,f,color,indent){
+    wrap(s,cw-(indent||0),size,f).forEach(function(l){need(size*.5);d.text(l,mg+(indent||0),y+size*.4,{size:size,font:f,color:color});y+=size*.5});
+    y+=1.5;
+  }
+  function h2(t){
+    need(52);y+=5;
+    d.text(t.toUpperCase(),mg,y+3,{size:8.5,font:'B',color:ACC,sp:1.2});
+    d.line(mg,y+5,mg+cw,y+5,LN,.3);y+=9;
+  }
+  function kv2(rows){
+    var half=Math.ceil(rows.length/2),gw=(cw-10)/2,rh=6.4;
+    need(half*rh+2);
+    rows.forEach(function(r,i){
+      var c=i<half?0:1,ri=i<half?i:i-half,x=mg+c*(gw+10),yy=y+ri*rh;
+      d.text(r[0],x,yy+4.4,{size:8.5,color:MUT});
+      var lw=d.width(r[0],8.5,'R'),sz=fit(r[1],gw-lw-4,8.5,'B');
+      d.text(r[1],x+gw,yy+4.4,{size:sz,font:'B',color:INK,align:'r'});
+      d.line(x,yy+6,x+gw,yy+6,LN,.2,[.6,.6]);
+    });
+    y+=half*rh+2;
+  }
+  function img(view,maxh,cap){
+    var s=snapshot(view),i=d.addImage(s.url,s.w,s.h),asp=s.w/s.h,w=Math.min(cw,maxh*asp),h=w/asp;
+    need(h+9);
+    d.rect(mg+(cw-w)/2,y,w,h,{fill:[0,0,0],stroke:LN,lw:.2});
+    d.image(i,mg+(cw-w)/2,y,w,h);
+    y+=h+3.5;d.text(cap,mg,y+2.5,{size:7.5,color:MUT});y+=7;
+  }
+  function table(cols,rows,sel){
+    var rh=6;
+    function head(){
+      need(rh*2);var x=mg;
+      cols.forEach(function(c){d.text(c.h.toUpperCase(),c.a==='r'?x+c.w-1.5:x+1.5,y+4.2,{size:7,font:'B',color:MUT,align:c.a==='r'?'r':'l',sp:.5});x+=c.w});
+      d.line(mg,y+rh,mg+cw,y+rh,ACC,.4);y+=rh;
+    }
+    head();
+    rows.forEach(function(r,ri){
+      if(y+rh>PH-mg-8){page();head()}
+      if(sel===ri)d.rect(mg,y,cw,rh,{fill:TINT});
+      var x=mg;
+      cols.forEach(function(c,ci){
+        var right=c.a==='r';
+        d.text(r[ci],right?x+c.w-1.5:x+1.5,y+4.2,{size:8.5,font:right?'M':(sel===ri?'B':'R'),color:INK,align:right?'r':'l'});
+        x+=c.w;
+      });
+      d.line(mg,y+rh,mg+cw,y+rh,LN,.15);y+=rh;
+    });
+    y+=2;
+  }
+
+  /* ---- page 1 ---- */
+  page();
+  d.rect(0,0,PW,4,{fill:ACC});
+  y=mg+4;
+  d.text('LED WALL SUMMARY',mg,y+6,{size:22,font:'B',color:INK,sp:.8});
+  d.text(proj,mg,y+14,{size:fit(proj,cw,13,'B'),font:'B',color:ACC});
+  d.text((by?'Prepared by '+by+'   |   ':'')+dateStr,mg,y+20.5,{size:9,color:MUT});
+  y+=27;
+
+  var bw=(cw-8)/3,bh=22;
+  var kb=[
+    ['Resolution',F(M.W)+' x '+F(M.H),F(M.total)+' px total'],
+    ['Panels',F(R.tot),(M.nt?F(M.nt)+' x 0.5x1 m':'')+(M.nt&&M.ns?', ':'')+(M.ns?F(M.ns)+' x 0.5x0.5 m':'')],
+    ['Max power',F(M.Pmax)+' W',F(R.aMax,1)+' A, '+R.V+' V '+(R.ph===3?'3 phase':'1 phase')],
+    ['Cat6 lines',String(M.lines),pr.n+': '+R.unitsN+(R.unitsN>1?' units':' unit')+', '+fpsVal()+' Hz'],
+    [ca.rate+' A circuits',String(ca.n),'max '+F(ca.cap)+' W each, '+ca.buf+'% buffer'],
+    ['Panel-to-panel cables',F(pa.total)+' / '+F(pw.total),'Ethernet patch / power links']
+  ];
+  kb.forEach(function(b,i){
+    var x=mg+(i%3)*(bw+4),yy=y+Math.floor(i/3)*(bh+4);
+    d.rect(x,yy,bw,bh,{stroke:LN,lw:.3});
+    d.text(b[0].toUpperCase(),x+3,yy+5.5,{size:7,font:'B',color:MUT,sp:.6});
+    d.text(b[1],x+3,yy+13.5,{size:fit(b[1],bw-6,15,'MB'),font:'MB',color:(i===3||i===4)?ACC:INK});
+    d.text(b[2],x+3,yy+19,{size:fit(b[2],bw-6,7.5,'R'),color:MUT});
+  });
+  y+=2*bh+4+6;
+
+  function previewGeom(boxW,maxH){
+    var L=8,T=8,B=7,aw=boxW-L-1,ah=maxH-T-B;
+    var sc=Math.min(aw/M.wm,ah/M.hm),w=M.wm*sc,h=M.hm*sc;
+    return {L:L,T:T,sc:sc,w:w,h:h,total:T+h+B,boxW:boxW};
+  }
+  function hexRgb(h){return [parseInt(h.substr(1,2),16)/255,parseInt(h.substr(3,2),16)/255,parseInt(h.substr(5,2),16)/255]}
+  function drawPreview(view,x0,y0,g){
+    var u=.5*g.sc,wx=x0+g.L+((g.boxW-g.L-1)-g.w)/2,wy=y0+g.T,i;
+    if(view==='look'){
+      var b1=['#ffffff','#ffe600','#00e5ff','#00d44a','#ff2bd6','#ff2a2a','#2a4cff'],b2=['#2a4cff','#000000','#ff2bd6','#000000','#00e5ff','#000000','#ffffff'],bw=g.w/7;
+      for(i=0;i<7;i++){
+        d.rect(wx+i*bw,wy,bw+.05,g.h*.62,{fill:hexRgb(b1[i])});
+        d.rect(wx+i*bw,wy+g.h*.62,bw+.05,g.h*.12,{fill:hexRgb(b2[i])});
+      }
+      var st=40,gy=wy+g.h*.74,gh=g.h*.26;
+      for(i=0;i<st;i++){var v=i/(st-1);d.rect(wx+i*g.w/st,gy,g.w/st+.05,gh,{fill:[v,v,v]})}
+      var cx=wx+g.w/2,cy=wy+g.h/2,r=Math.min(g.w,g.h)*.24;
+      d.circle(cx,cy,r,[1,1,1],.35);
+      d.line(cx-r*1.3,cy,cx+r*1.3,cy,[1,1,1],.35);d.line(cx,cy-r*1.3,cx,cy+r*1.3,[1,1,1],.35);
+      M.panels.forEach(function(p){d.rect(wx+p.c*u,wy+p.r*u,u,p.h*u,{stroke:[0,0,0],lw:.12})});
+      var lab=F(M.W)+' x '+F(M.H)+' px',fs=Math.max(5,Math.min(11,g.w/16)),lw2=d.width(lab,fs,'MB')+4,fh=fs*.3528;
+      d.rect(cx-lw2/2,cy-fh*.95,lw2,fh*1.9,{fill:[0,0,0]});
+      d.text(lab,cx,cy+fh*.35,{size:fs,font:'MB',color:[1,1,1],align:'c'});
+    }else{
+      var fs2=Math.min(7,u*.8);
+      M.panels.forEach(function(p){
+        var px=wx+p.c*u,py=wy+p.r*u,ph=p.h*u,fill;
+        if(view==='panels')fill=p.t==='t'?[.30,.16,.04]:[.24,.24,.24];
+        else fill=lineRgb(view==='power'?p.circ+4:p.line);
+        d.rect(px,py,u,ph,{fill:fill,stroke:view==='panels'?[.45,.45,.45]:[0,0,0],lw:.12});
+        if(fs2>=4.2){
+          var t=view==='panels'?(p.t==='t'?'0.5x1':'0.5'):(view==='power'?'C'+(p.circ+1):'L'+(p.line+1));
+          d.text(t,px+u/2,py+ph/2+fs2*.3528*.35,{size:fs2,font:'M',color:[1,1,1],align:'c'});
+        }
+      });
+      if(view!=='panels'){
+        var seg=[],key=null;
+        (view==='power'?M.orderP:M.orderE).forEach(function(p){
+          var k2=view==='power'?p.circ:p.line,pt2=[wx+p.c*u+u/2,wy+(p.r+p.h/2)*u];
+          if(k2!==key){if(seg.length)d.poly(seg,[1,1,1],.3);seg=[];key=k2}
+          seg.push(pt2);
+        });
+        if(seg.length)d.poly(seg,[1,1,1],.3);
+      }
+    }
+    d.rect(wx,wy,g.w,g.h,{stroke:[1,1,1],lw:.35});
+    var dc=[.72,.72,.72],ty=wy-3.2,lx=wx-3.2;
+    d.line(wx,ty,wx+g.w,ty,dc,.25);d.line(wx,ty-1,wx,ty+1,dc,.25);d.line(wx+g.w,ty-1,wx+g.w,ty+1,dc,.25);
+    d.text(F(M.wm,2)+' m  /  '+F(M.wm/.3048,1)+' ft',wx+g.w/2,ty-1.6,{size:6.5,color:MUT,align:'c'});
+    d.line(lx,wy,lx,wy+g.h,dc,.25);d.line(lx-1,wy,lx+1,wy,dc,.25);d.line(lx-1,wy+g.h,lx+1,wy+g.h,dc,.25);
+    d.text(F(M.hm,2)+' m  /  '+F(M.hm/.3048,1)+' ft',lx-1.8,wy+g.h/2,{size:6.5,color:MUT,rot:true});
+    d.text(M.cols+' x '+M.rows+' cells  |  '+F(M.W)+' x '+F(M.H)+' px',wx+g.w/2,wy+g.h+4.6,{size:6.5,color:MUT,align:'c'});
+  }
+  (function(){
+    var views=[['LOOK','look'],['PANEL LAYOUT','panels'],['CAT6 LINES','lines'],['POWER CIRCUITS','power']];
+    var cwid=(cw-6)/2,g=previewGeom(cwid,64);
+    d.text('SCREEN PREVIEWS',mg,y+3,{size:8.5,font:'B',color:ACC,sp:1.2});
+    d.line(mg,y+5,mg+cw,y+5,LN,.3);y+=9;
+    for(var r=0;r<2;r++){
+      need(g.total+12);
+      for(var c=0;c<2;c++){
+        var v=views[r*2+c],x=mg+c*(cwid+6);
+        d.text(v[0],x,y+3,{size:7.5,font:'B',color:ACC,sp:.8});
+        drawPreview(v[1],x,y+4,g);
+      }
+      y+=g.total+7;
+    }
+    d.text('All previews are drawn to scale: '+F(M.wm,2)+' x '+F(M.hm,2)+' m  /  '+F(M.wm/.3048,1)+' x '+F(M.hm/.3048,1)+' ft. Full-size drawings follow.',mg,y+2.5,{size:7.5,color:MUT});
+    y+=6;
+  })();
+
+  function figure(title,view,maxh,cap,nItems){
+    var g=previewGeom(cw,maxh);
+    need(g.total+Math.ceil(Math.min(nItems,60)/4)*5.2+26);
+    h2(title);
+    drawPreview(view,mg,y,g);
+    y+=g.total+1;d.text(cap,mg,y+2.5,{size:7.5,color:MUT});y+=7;
+  }
+  function lineRgb(i){
+    var h=((i*137.5+20)%360)/360,sat=.62,l=.52,q=l<.5?l*(1+sat):l+sat-l*sat,pp=2*l-q;
+    function f(t){t=(t+1)%1;return t<1/6?pp+(q-pp)*6*t:t<1/2?q:t<2/3?pp+(q-pp)*(2/3-t)*6:pp}
+    return [f(h+1/3)*.88,f(h)*.88,f(h-1/3)*.88];
+  }
+  function legend(items,more){
+    var colw=cw/4,rhh=5.2,n=items.length,rowsN=Math.ceil(n/4);
+    need(rowsN*rhh+(more?6:2));
+    items.forEach(function(it,i){
+      var x=mg+(i%4)*colw,yy=y+Math.floor(i/4)*rhh;
+      d.rect(x,yy+.6,3,3,{fill:it.c});
+      d.text(it.t,x+4.6,yy+3.4,{size:7.5,color:INK});
+    });
+    y+=rowsN*rhh+1;
+    if(more){d.text(more,mg,y+3,{size:7.5,color:MUT});y+=5}
+    y+=2;
+  }
+  figure('Drawing: look','look',80,'Look view: a test pattern with the 0.5 m panel joints shown, '+F(M.W)+' x '+F(M.H)+' px.',0);
+  figure('Drawing: panel layout','panels',80,'Panel layout, drawn to scale. Every cell is 0.5 m.',2);
+  legend([{c:ACC,t:'0.5 x 1 m panel ('+F(M.nt)+')'},{c:[.85,.85,.85],t:'0.5 x 0.5 m panel ('+F(M.ns)+')'}]);
+
+  figure('Drawing: Cat6 lines','lines',80,'Cat6 line layout. Each colour is one line, run panel by panel in a '+snakeWord(M.eDir)+' snake. Labels show the line number.',M.lines);
+  var lg=[],lgN=Math.min(M.lines,60),li;
+  for(li=0;li<lgN;li++)lg.push({c:lineRgb(li),t:'L'+(li+1)+'  '+M.lcounts[li]+' panels'});
+  legend(lg,M.lines>lgN?'+ '+(M.lines-lgN)+' more lines':'');
+
+  figure('Drawing: power circuits','power',80,'Power circuit layout. Each colour is one '+ca.rate+' A circuit, panels chained in a '+snakeWord(M.pDir)+' snake. Labels show the circuit number.',ca.n);
+  var cg=[],cgN=Math.min(ca.n,60),cj;
+  for(cj=0;cj<cgN;cj++)cg.push({c:lineRgb(cj+4),t:'C'+(cj+1)+'  '+ca.counts[cj]+' panels, '+F(ca.loads[cj])+' W'});
+  legend(cg,ca.n>cgN?'+ '+(ca.n-cgN)+' more circuits':'');
+
+  h2('Screen');
+  kv2(specRows);
+
+  h2('Panels needed');
+  var prow=[];
+  if(M.nt)prow.push(['0.5 m x 1 m panel','500 x 1000 mm',ppx+' x '+(ppx*2)+' px',F(M.nt)]);
+  if(M.ns)prow.push(['0.5 m x 0.5 m panel','500 x 500 mm',ppx+' x '+ppx+' px',F(M.ns)]);
+  prow.push(['Total panels','','',F(R.tot)]);
+  table([{h:'Panel type',w:62,a:'l'},{h:'Size',w:40,a:'r'},{h:'Pixels each',w:42,a:'r'},{h:'Quantity',w:38,a:'r'}],prow,prow.length-1);
+  para($('cntHint').textContent,8,'R',MUT,0);
+
+  h2('Power');
+  kv2([
+    ['Supply',R.V+' V, '+(R.ph===3?'3 phase':'single phase')],
+    ['Power factor',F(R.pf,2)],
+    ['Maximum load',F(M.Pmax)+' W  /  '+F(M.Pmax/1000,2)+' kW'],
+    ['Apparent power',F(M.Pmax/R.pf/1000,2)+' kVA'],
+    ['Current at maximum'+(R.ph===3?' (per phase)':''),F(R.aMax,1)+' A'],
+    ['Typical video at '+M.bm.sel+'% brightness',F(M.Ptyp)+' W  /  '+F(R.aTyp,1)+' A'],
+    ['Power per panel (max)',F(R.perPanel)+' W'],
+    ['Suggested breaker',R.br+' A'+(R.ph===3?' per phase':'')],
+    ['Power density used',F(wm2)+' W/m2'],
+    ['Screen area',F(M.area,2)+' m2']
+  ]);
+  para(R.formula,8,'M',MUT,0);
+  if(R.note)para('Note: '+R.note,8.5,'B',ACC,0);
+
+  need(112);
+  h2('Power by brightness');
+  para('Maximum brightness '+F(M.bm.nits)+' nits. Fixed power share '+F(M.bm.fixed*100,0)+'%. Typical video content '+F(M.bm.cont*100,0)+'%. Supply '+R.V+' V, '+(R.ph===3?'3 phase':'single phase')+', PF '+F(R.pf,2)+'.',8.5,'R',MUT,0);
+  (function(){
+    var rh=7,lw=24,vw=34,x0=mg+lw,wmax=cw-lw-vw,rowsB=M.bright;
+    need(rowsB.length*rh+14);
+    d.rect(x0,y+1,4,2.6,{fill:ACC});d.text('Full white',x0+6,y+3.4,{size:7.5,color:MUT});
+    d.rect(x0+30,y+1,4,2.6,{fill:MUT});d.text('Typical video',x0+36,y+3.4,{size:7.5,color:MUT});
+    y+=7;
+    rowsB.forEach(function(r){
+      if(r.sel)d.rect(mg,y,cw,rh,{fill:TINT});
+      d.text(r.l+'%'+(r.l===0?' (black)':''),mg+1.5,y+4.6,{size:8.5,font:r.sel?'B':'R',color:INK});
+      d.rect(x0,y+.8,Math.max(.4,r.full/M.Pmax*wmax),2.6,{fill:ACC});
+      d.rect(x0,y+3.6,Math.max(.4,r.typ/M.Pmax*wmax),2.6,{fill:MUT});
+      d.text(F(r.full)+' W',x0+r.full/M.Pmax*wmax+2,y+3.2,{size:7.5,font:'B',color:INK});
+      d.text(F(r.typ)+' W',x0+r.typ/M.Pmax*wmax+2,y+6,{size:7,color:MUT});
+      y+=rh;
+    });
+    y+=3;
+  })();
+  var brow=[],bsel=-1;
+  M.bright.forEach(function(r,ri){brow.push([r.l+'%'+(r.l===0?' (black)':''),F(r.nits),F(r.full),F(r.fullA,1),F(r.typ),F(r.typA,1)]);if(r.sel)bsel=ri});
+  table([{h:'Brightness',w:34,a:'l'},{h:'Approx. nits',w:30,a:'r'},{h:'Full white W',w:32,a:'r'},{h:'Full white A',w:28,a:'r'},{h:'Typical W',w:30,a:'r'},{h:'Typical A',w:28,a:'r'}],brow,bsel);
+  para('Power = maximum load x (fixed share + (1 - fixed share) x brightness x content). This is a linear estimate. Size cables and circuits for the 100% full white figure.',8,'R',MUT,0);
+
+  h2('Cat6 lines');
+  kv2([
+    ['Processor',pr.n],
+    ['Ethernet cable run',dirName(M.eDir)],
+    ['Cat6 ports per unit',String(pr.ports)],
+    ['Pixel limit per unit',F(pr.max)+' px'],
+    ['Pixels per Cat6 line (max)',F(M.capPx)+' px'],
+    ['Cat6 lines required',String(M.lines)],
+    ['Processor units required',String(R.unitsN)],
+    ['Total pixels',F(M.total)+' px'],
+    ['Spare ports on those units',String(R.unitsN*pr.ports-M.lines)],
+    ['Frame rate',fpsVal()+' Hz'],
+    ['Line capacity at 60 Hz',F(capBase())+' px']
+  ]);
+  var lrows=[],lim=Math.min(M.lines,150),i;
+  for(i=0;i<lim;i++){
+    var lp=M.loads[i]*M.px*M.px;
+    lrows.push(['Line '+(i+1),String(M.lcounts[i]),String(M.lcounts[i]-1),F(lp),F(Math.min(100,lp/M.capPx*100),0)+'%']);
+  }
+  if(M.lines>lim)lrows.push(['+ '+(M.lines-lim)+' more','','','','']);
+  table([{h:'Line',w:34,a:'l'},{h:'Panels',w:32,a:'r'},{h:'Patch cables',w:40,a:'r'},{h:'Pixels',w:42,a:'r'},{h:'Load',w:34,a:'r'}],lrows,-1);
+
+  h2('Frame rate comparison');
+  var frow=[],fsel=-1;
+  M.fpsRows.forEach(function(r,ri){frow.push([r.f+' Hz'+(r.sel?'  (selected)':''),F(r.cap),String(r.lines),String(r.units),String(r.spare)]);if(r.sel)fsel=ri});
+  table([{h:'Frame rate',w:50,a:'l'},{h:'Pixels per line',w:44,a:'r'},{h:'Cat6 lines',w:30,a:'r'},{h:'Units',w:28,a:'r'},{h:'Spare ports',w:30,a:'r'}],frow,fsel);
+  para('Units and spare ports are for '+pr.n+'. Higher frame rates carry fewer pixels on each Cat6 line, so more lines are needed.',8,'R',MUT,0);
+
+  h2('Processor comparison for this wall');
+  var crow=[],csel=-1,sv=$('proc').value;
+  PROCS.forEach(function(p,j){
+    var u=Math.max(Math.ceil(M.lines/p.ports),Math.ceil(M.total/procMax(p.max)));
+    crow.push([p.n+(String(j)===sv?'  (selected)':''),String(p.ports),F(procMax(p.max)),String(u),String(u*p.ports-M.lines)]);
+    if(String(j)===sv)csel=j;
+  });
+  if(sv==='custom'){crow.push(['Custom  (selected)',String(pr.ports),F(pr.max),String(R.unitsN),String(R.unitsN*pr.ports-M.lines)]);csel=crow.length-1}
+  table([{h:'Model',w:64,a:'l'},{h:'Ports',w:28,a:'r'},{h:'Max pixels',w:40,a:'r'},{h:'Units',w:24,a:'r'},{h:'Spare ports',w:26,a:'r'}],crow,csel);
+
+  h2('Panel-to-panel cables');
+  var cabRows=[['Cat6 run, processor to wall','Processor to first panel','Site',F(M.lines)]];
+  function lenRows(o,name,use,spare){
+    Object.keys(o).map(Number).sort(function(a,b){return a-b}).forEach(function(l){cabRows.push([name,use,F(l,1)+' m',F(o[l])])});
+    if(spare)cabRows.push([name+' spares','5%, minimum 2','',F(spare)]);
+  }
+  lenRows(pa.by,'Ethernet patch cable (Cat6)','Panel to panel, '+(M.eDir==='h'?'horizontal':'vertical')+' run',pa.spare);
+  lenRows(pw.by,'Power link cable','Panel to panel, '+(M.pDir==='h'?'horizontal':'vertical')+' run',pw.spare);
+  cabRows.push(['Power feed cable','Distribution to first panel','Site',F(ca.n)]);
+  table([{h:'Item',w:68,a:'l'},{h:'Use',w:62,a:'l'},{h:'Length',w:26,a:'r'},{h:'Quantity',w:26,a:'r'}],cabRows,-1);
+  para('Every Cat6 line of n panels needs n - 1 patch cables, and every circuit of n panels needs n - 1 power links. Total length: '+F(pa.len,1)+' m Ethernet and '+F(pw.len,1)+' m power, before spares.',8,'R',MUT,0);
+
+  h2(ca.rate+' A power circuits');
+  kv2([
+    ['Breaker per circuit',ca.rate+' A'],
+    ['Power cable run',dirName(M.pDir)],
+    ['Safety buffer',F(ca.buf,0)+'%'],
+    ['Usable current per circuit',F(ca.use,1)+' A'],
+    ['Circuit voltage',F(ca.Vc,0)+' V'+(R.ph===3?' (line to neutral)':'')],
+    ['Usable power per circuit',F(ca.cap)+' W'],
+    ['Circuits required',String(ca.n)],
+    ['0.5 x 0.5 m panels per circuit',F(ca.perSq)],
+    ['0.5 x 1 m panels per circuit',F(ca.perTall)],
+    ['Total maximum load',F(M.Pmax)+' W'],
+    [R.ph===3?'Circuits per phase':'Total panels',R.ph===3?F(Math.ceil(ca.n/3)):F(R.tot)]
+  ]);
+  if(ca.over)para('Note: One panel needs more than the usable power of a single circuit. Choose a larger breaker or lower the safety buffer.',8.5,'B',ACC,0);
+  var crow=[],climit=Math.min(ca.n,150),ck;
+  for(ck=0;ck<climit;ck++){
+    var ia=ca.loads[ck]/(ca.Vc*ca.pf);
+    crow.push(R.ph===3?['C'+(ck+1),'L'+(ck%3+1),String(ca.counts[ck]),F(ca.loads[ck]),F(ia,1),F(ia/ca.rate*100,0)+'%']:['C'+(ck+1),String(ca.counts[ck]),F(ca.loads[ck]),F(ia,1),F(ia/ca.rate*100,0)+'%']);
+  }
+  if(ca.n>climit)crow.push(R.ph===3?['+ '+(ca.n-climit)+' more','','','','','']:['+ '+(ca.n-climit)+' more','','','','']);
+  table(R.ph===3?
+    [{h:'Circuit',w:28,a:'l'},{h:'Phase',w:24,a:'r'},{h:'Panels',w:28,a:'r'},{h:'Load W',w:34,a:'r'},{h:'Load A',w:34,a:'r'},{h:'% of breaker',w:34,a:'r'}]:
+    [{h:'Circuit',w:34,a:'l'},{h:'Panels',w:34,a:'r'},{h:'Load W',w:40,a:'r'},{h:'Load A',w:34,a:'r'},{h:'% of breaker',w:40,a:'r'}],
+    crow,-1);
+
+  h2('Assumptions');
+  [
+    'Panels are 500 mm modules. The wall is snapped to whole 0.5 m panels using the rounding option chosen in the calculator. Pixels per panel is 500 mm divided by the pitch ('+F(pt.p,3)+' mm), rounded.',
+    'Power is estimated from the maximum power density entered ('+F(wm2)+' W/m2). Typical load uses the brightness, content and fixed power share set in the calculator. Use the panel datasheet for the final electrical design.',
+    'Single phase current is P / (V x PF). Three phase current is P / (sqrt(3) x V x PF), per phase, with V as line to line voltage. The breaker suggestion adds 25% headroom.',
+    'Cat6 lines are filled panel by panel in a '+snakeWord(M.eDir)+' snake. Each line carries up to '+F(M.capPx)+' px and a panel is never split between two lines. Novastar port counts and pixel limits are from published specifications and can differ by hardware revision, so confirm them against the current datasheet before ordering.',
+    'Each Cat6 line runs from the processor to its first panel with a long cable, then panel to panel with short patch cables. Ethernet links follow a '+snakeWord(M.eDir)+' snake and power links follow a '+snakeWord(M.pDir)+' snake. Links over a 0.5 m step, such as between 1 m tall panels, use 1 m cables. Spares are 5%, minimum 2.',
+    'Each power circuit is loaded to its breaker rating less the safety buffer ('+F(ca.buf,0)+'%), using maximum panel power, to leave headroom for switch-on surge. On 3 phase, each circuit is fed from one phase at line to neutral voltage.',
+    'Frame rate: the capacity of a Cat6 line is scaled from its 60 Hz figure in proportion to 60 divided by the frame rate. Processor pixel limits are reduced above 60 Hz in the same proportion and are not increased below 60 Hz. Real limits depend on the processor firmware and its inputs, so check the datasheet for the frame rate you plan to use.'
+  ].forEach(function(t){para('-  '+t,8,'R',MUT,0)});
+
+  d.eachPage(function(i,n){
+    d.line(mg,PH-mg,PW-mg,PH-mg,LN,.2);
+    d.text('LED Wall Calculator',mg,PH-mg+4.5,{size:7.5,color:MUT});
+    d.text(proj,PW/2,PH-mg+4.5,{size:7.5,color:MUT,align:'c'});
+    d.text('Page '+(i+1)+' of '+n,PW-mg,PH-mg+4.5,{size:7.5,color:MUT,align:'r'});
+  });
+  return d.blob('LED Wall Summary - '+proj);
+}
+
+function exportPDF(){
+  var msg=$('pdfMsg');
+  try{
+    var blob=buildReport();
+    var slug=(($('proj').value||'').trim().replace(/[^A-Za-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'Project');
+    var iso=new Date().toISOString().slice(0,10);
+    var name='LED-Wall-Summary-'+slug+'-'+iso+'.pdf';
+    var a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);a.download=name;a.style.display='none';
+    document.body.appendChild(a);a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},5000);
+    msg.textContent='Created '+name+' ('+Math.round(blob.size/1024)+' KB). Look in your Downloads folder.';
+  }catch(e){
+    msg.textContent='The PDF could not be created: '+(e&&e.message?e.message:e);
+  }
+}
+
+/* ---- events ---- */
+function seg(id,key,num){
+  var el=$(id);
+  el.addEventListener('click',function(e){
+    var b=e.target.closest('button');if(!b)return;
+    var v=b.getAttribute('data-v');S[key]=num?+v:v;
+    Array.prototype.forEach.call(el.querySelectorAll('button'),function(x){x.setAttribute('aria-pressed',x===b?'true':'false')});
+    if(key==='view')draw();else render();
+  });
+}
+seg('cabSeg','cab');seg('voltSeg','volt',true);seg('phSeg','phase',true);seg('viewSeg','view');
+
+$('unitSeg').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  var v=b.getAttribute('data-v');if(v===S.unit)return;
+  var f=v==='ft'?1/.3048:.3048;
+  $('w').value=+((+$('w').value||0)*f).toFixed(2);$('h').value=+((+$('h').value||0)*f).toFixed(2);
+  S.unit=v;$('uW').textContent='('+v+')';$('uH').textContent='('+v+')';
+  Array.prototype.forEach.call(this.querySelectorAll('button'),function(x){x.setAttribute('aria-pressed',x===b?'true':'false')});
+  render();
+});
+$('ratios').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  var p=b.getAttribute('data-r').split(':');
+  $('h').value=+((+$('w').value||0)*(+p[1])/(+p[0])).toFixed(2);render();
+});
+$('pitch').addEventListener('change',function(){
+  var c=this.value==='custom';$('cpWrap').hidden=!c;
+  if(!c){$('wm2').value=PITCHES[+this.value].w;$('nits').value=PITCHES[+this.value].g==='Outdoor'?5000:800}
+  render();
+});
+$('proc').addEventListener('change',function(){$('cprocWrap').hidden=this.value!=='custom';render()});
+$('cap').addEventListener('change',function(){$('ccapWrap').hidden=this.value!=='custom';render()});
+['w','h','round','cp','wm2','pf','brk','buf','plen','edir','pdir','fps','bri','nits','cont','fixp','cports','cmax','ccap'].forEach(function(id){
+  $(id).addEventListener('input',render);$(id).addEventListener('change',render);
+});
+if(window.ResizeObserver)new ResizeObserver(function(){draw()}).observe($('stage'));
+else window.addEventListener('resize',draw);
+try{window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw)}catch(e){}
+new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(draw);
+$('pdfTop').addEventListener('click',exportPDF);
+$('pdfBtn').addEventListener('click',exportPDF);
+render();
+})();
+</script>
+
+</body>
+</html>
